@@ -10,7 +10,7 @@ Monorepo layout:
 | `apps/web` | Admin dashboard (Next.js) deployed on Vercel. |
 | `packages/db` | Prisma schema and client shared by the bot and the dashboard (Postgres). |
 
-Everything runs on free tiers. See [docs/setup.md](docs/setup.md) to get it running and [docs/safety.md](docs/safety.md) for the safety and privacy design.
+Everything runs on free tiers. See [docs/setup.md](docs/setup.md) to get it running [docs/safety.md](docs/safety.md) for the safety and privacy design, and [docs/server.md](docs/server.md) for the companion Discord server.
 
 ## How a chat works
 
@@ -21,3 +21,11 @@ Everything runs on free tiers. See [docs/setup.md](docs/setup.md) to get it runn
 5. `/stats` shows chats, time, messages and average rating.
 
 No message content is stored during normal chats.
+
+## Going live, in order
+
+1. Merge the PRs in order (phase 1 → 4).
+2. [docs/setup.md](docs/setup.md): Discord app, Neon database, Oracle server, auto-deploy, Vercel dashboard.
+3. [docs/server.md](docs/server.md): companion server, mod alerts, AutoMod.
+4. Test with two accounts of your own: onboarding, matching, a spoilered image, `/report`, and check that the report shows up in the dashboard.
+5. Optional but recommended: apply for Microsoft PhotoDNA and set `PHOTODNA_KEY` (see [docs/safety.md](docs/safety.md)).
