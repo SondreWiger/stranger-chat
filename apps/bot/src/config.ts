@@ -46,4 +46,5 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 }
 
 /** Bump when the rules change materially; everyone has to accept again. */
-export const TOS_VERSION = 1;
+/** Bump when the rules change materially: everyone re-accepts before their next chat. v2: image review. */
+export const TOS_VERSION = 2;

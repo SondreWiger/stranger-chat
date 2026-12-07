@@ -7,17 +7,19 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const staff = await requireStaff();
-  const [reports, urgentReports, flags, urgentFlags, appeals] = await Promise.all([
+  const [reports, urgentReports, flags, urgentFlags, appeals, media] = await Promise.all([
     db().report.count({ where: { status: "OPEN" } }),
     db().report.count({ where: { status: "OPEN", priority: 3 } }),
     db().flag.count({ where: { status: "OPEN" } }),
     db().flag.count({ where: { status: "OPEN", severity: 3 } }),
     db().appeal.count({ where: { status: "PENDING" } }),
+    db().mediaItem.count({ where: { status: "PENDING" } }),
   ]);
   const nav: [string, string, number?, boolean?][] = [
     ["/", "Overview"],
     ["/reports", "Reports", reports, urgentReports > 0],
     ["/flags", "Flags", flags, urgentFlags > 0],
+    ["/media", "Image review", media],
     ["/appeals", "Appeals", appeals],
     ["/bans", "Bans"],
     ["/users", "Users"],

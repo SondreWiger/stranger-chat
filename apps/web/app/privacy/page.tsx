@@ -9,7 +9,7 @@ export default function Privacy() {
       <p>This describes what Stranger Chat stores about you, why, and for how long. The service is run from Norway and the data is stored in the EU.</p>
       <section className="space-y-2">
         <h2 className="text-xl font-semibold">What we don&apos;t store</h2>
-        <p>Your messages. During a normal chat, messages pass from one DM to the other and are not saved. The other person never sees your Discord name or profile through the bot.</p>
+        <p>Your text messages. During a normal chat, text passes from one DM to the other and is not saved. The other person never sees your Discord name or profile through the bot.</p>
       </section>
       <section className="space-y-2">
         <h2 className="text-xl font-semibold">What we store</h2>
@@ -17,6 +17,9 @@ export default function Privacy() {
           <li>Your Discord user id, when you accepted the rules and confirmed you are 18+, and your settings (interests, Adult mode). Kept while you use the bot. Deleted after 12 months of no activity.</li>
           <li>Chat records: who chatted with whom, when, for how long and how many messages. Never the content. Ratings too. Kept 90 days.</li>
           <li>Reports, moderator decisions, bans and appeals. Kept up to 12 months after they are closed. Child-safety bans are permanent.</li>
+          <li>
+            <strong>Image review:</strong> every image and video sent through the bot, in all chats including Adult mode, is put in a review queue for our moderators, to catch abuse and protect minors. We store only Discord&apos;s link to the file (which stops working on Discord&apos;s side within about a day), who sent it and in which chat, never a copy of the file. Deleted after 7 days.
+          </li>
           <li>
             <strong>Evidence:</strong> if a chat is reported or our safety checks flag it, the last messages of that chat (up to 100) are saved for moderators. Images are not saved, only their file name and Discord link. Kept 90 days, or 12 months for child-safety cases, and longer only if the police need them.
           </li>
@@ -28,7 +31,7 @@ export default function Privacy() {
       </section>
       <section className="space-y-2">
         <h2 className="text-xl font-semibold">Who sees it</h2>
-        <p>Only our moderators. We share information with the police or NCMEC only in cases of suspected child sexual exploitation or when the law requires it. Data is hosted by Neon (database, EU), Vercel (this website) and Oracle Cloud (the bot).</p>
+        <p>Only our moderators. We share information with the police or NCMEC only in cases of suspected child sexual exploitation or when the law requires it. Data is hosted by Neon (database, EU), Vercel (this website) and Wispbyte (the bot).</p>
       </section>
       <section className="space-y-2">
         <h2 className="text-xl font-semibold">Your rights</h2>

@@ -15,6 +15,8 @@ export const RETENTION = {
   oldBansDays: 365,
   /** Accounts with no activity, no history and no active ban. */
   inactiveUsersDays: 365,
+  /** Media review queue entries (only Discord links, which expire on their own). */
+  mediaDays: 7,
 };
 
 /**
@@ -51,6 +53,8 @@ export async function runRetention(db: PrismaClient, now = new Date()) {
   await db.appeal.deleteMany({ where: { banId: { in: oldBans.map((b) => b.id) } } });
   const bans = await db.ban.deleteMany({ where: { id: { in: oldBans.map((b) => b.id) } } });
 
+  const media = await db.mediaItem.deleteMany({ where: { createdAt: { lt: before(RETENTION.mediaDays) } } });
+
   const audit = await db.auditLog.deleteMany({ where: { createdAt: { lt: before(RETENTION.auditDays) } } });
 
   const users = await db.user.deleteMany({
@@ -74,6 +78,7 @@ export async function runRetention(db: PrismaClient, now = new Date()) {
     bans: bans.count,
     users: users.count,
     audit: audit.count,
+    media: media.count,
   };
   log.info("retention run", summary);
   return summary;

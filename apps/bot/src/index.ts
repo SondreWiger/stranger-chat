@@ -11,6 +11,7 @@ import { SafetyActions, WebhookAlerts } from "./safety/actions.js";
 import { ChildSafetyCheck, EvidenceRecorder, ImageScanCheck, LinkCheck, RateLimitCheck } from "./safety/checks.js";
 import { accountCreatedAt, RateLimiter } from "./safety/detectors.js";
 import { EvidenceBuffer } from "./safety/evidence.js";
+import { MediaReviewRecorder } from "./safety/media.js";
 import { SafetyPipeline } from "./safety/pipeline.js";
 import { createScanner } from "./safety/scanner.js";
 import { ChatService } from "./services/chat.js";
@@ -42,6 +43,8 @@ safety.add(new RateLimitCheck(transport, actions, evidence));
 safety.add(new ChildSafetyCheck(actions, evidence));
 safety.add(new LinkCheck(transport, actions, evidence, cfg.BLOCKED_LINK_DOMAINS));
 safety.add(new ImageScanCheck(createScanner(), transport, actions, evidence));
+// Runs after a successful relay: queues images and videos for moderator review.
+safety.add(new MediaReviewRecorder(db));
 
 const queueJoins = new RateLimiter(15, 10 * 60_000);
 async function canQueue(userId: string) {

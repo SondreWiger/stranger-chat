@@ -21,6 +21,7 @@ export default function Rules() {
           <li>Sexual content is only allowed in Adult mode, and only with people who also turned it on.</li>
           <li>If someone says no or stop, stop.</li>
           <li>Never share intimate images of anyone else, real people without permission, or anything non-consensual.</li>
+          <li>Images and videos are checked by our moderators in all chats, Adult mode included, to catch abuse and protect minors.</li>
         </ul>
       </section>
       <section className="space-y-2">

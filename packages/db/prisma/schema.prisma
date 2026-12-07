@@ -168,6 +168,8 @@ enum FlagKind {
   CSAM_MATCH
   /// Was chatting in Adult mode with someone who turned out to be a minor.
   MINOR_CONTACT
+  /// A moderator marked an image from the media review queue as a child-safety case.
+  MEDIA_CHILD_SAFETY
   BAD_LINK
   SPAM
   /// Too many reports in a short time.
@@ -281,4 +283,31 @@ model AuditLog {
 
   @@index([createdAt])
   @@index([target])
+}
+
+enum MediaStatus {
+  PENDING
+  OK
+  ACTIONED
+}
+
+/// An image or video sent between users, for the moderators' review queue.
+/// Users are told about this in the rules. Only Discord's own link is kept (it expires
+/// on Discord's side within about a day), never a copy, and the row is deleted after 7 days.
+model MediaItem {
+  id           String      @id @default(cuid())
+  createdAt    DateTime    @default(now())
+  sessionId    String
+  senderId     String
+  receiverId   String
+  nsfwChat     Boolean
+  url          String
+  name         String
+  contentType  String?
+  status       MediaStatus @default(PENDING)
+  reviewedAt   DateTime?
+  reviewedById String?
+
+  @@index([status, createdAt])
+  @@index([createdAt])
 }

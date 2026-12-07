@@ -6,10 +6,10 @@ import { Badge, btn, Card, PageHeader, severityTone, Time, UserLink } from "@/co
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff";
 
-const CHILD = new Set(["MINOR_SIGNAL", "MINOR_CONTACT", "CSAM_MATCH", "GROOMING_SIGNAL"]);
+const CHILD = new Set(["MINOR_SIGNAL", "MINOR_CONTACT", "CSAM_MATCH", "GROOMING_SIGNAL", "MEDIA_CHILD_SAFETY"]);
 const BAN_FOR: Record<string, string> = {
   MINOR_SIGNAL: "MINOR", CSAM_MATCH: "CSAM", MINOR_CONTACT: "OTHER", GROOMING_SIGNAL: "OTHER",
-  BAD_LINK: "SPAM_SCAM", SPAM: "SPAM_SCAM", REPORT_THRESHOLD: "REPORT_THRESHOLD",
+  BAD_LINK: "SPAM_SCAM", SPAM: "SPAM_SCAM", REPORT_THRESHOLD: "REPORT_THRESHOLD", MEDIA_CHILD_SAFETY: "CSAM",
 };
 
 export default async function FlagPage({ params }: { params: Promise<{ id: string }> }) {

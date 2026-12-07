@@ -13,6 +13,7 @@ import { UserService } from "../services/users.js";
 import { SafetyActions, type AlertSink } from "./actions.js";
 import { ChildSafetyCheck, EvidenceRecorder, ImageScanCheck, LinkCheck, RateLimitCheck } from "./checks.js";
 import { EvidenceBuffer } from "./evidence.js";
+import { MediaReviewRecorder } from "./media.js";
 import { SafetyPipeline } from "./pipeline.js";
 import type { ImageScanner } from "./scanner.js";
 
@@ -48,7 +49,7 @@ d("safety", () => {
 
   beforeEach(async () => {
     await db.$executeRawUnsafe(
-      'TRUNCATE "Rating","Report","Ban","ChatSession","User","Flag","Evidence","Appeal","Escalation","AuditLog" CASCADE',
+      'TRUNCATE "Rating","Report","Ban","ChatSession","User","Flag","Evidence","Appeal","Escalation","AuditLog","MediaItem" CASCADE',
     );
     t = new FakeTransport();
     alerts = [];
@@ -70,6 +71,7 @@ d("safety", () => {
     pipeline.add(new ChildSafetyCheck(actions, evidence));
     pipeline.add(new LinkCheck(tr, actions, evidence));
     pipeline.add(new ImageScanCheck(scanner, tr, actions, evidence));
+    pipeline.add(new MediaReviewRecorder(db));
   });
   afterAll(() => db.$disconnect());
 
@@ -138,6 +140,25 @@ d("safety", () => {
     expect(t.relayedTo("2")).toHaveLength(0);
     expect(await users.activeBan("1")).toMatchObject({ reason: "CSAM", expiresAt: null });
     expect(await db.evidence.findFirst({ where: { sessionId: s.id, legalHold: true } })).not.toBeNull();
+  });
+
+  it("queues relayed images for review in every chat, but not blocked ones", async () => {
+    const s = await pair("1", "2", true);
+    await say("1", "", [{ url: "https://cdn/ok.png", name: "ok.png" }]);
+    csamUrls.add("https://cdn/bad.png");
+    await say("2", "", [{ url: "https://cdn/bad.png", name: "bad.png" }]);
+    const items = await db.mediaItem.findMany();
+    expect(items.map((i) => [i.senderId, i.receiverId, i.url, i.nsfwChat, i.sessionId])).toEqual([
+      ["1", "2", "https://cdn/ok.png", true, s.id],
+    ]);
+  });
+
+  it("deletes media review entries after 7 days", async () => {
+    const base = { sessionId: "s", senderId: "1", receiverId: "2", nsfwChat: false, url: "u", name: "n" };
+    await db.mediaItem.create({ data: { ...base, createdAt: new Date(Date.now() - 8 * 86_400_000) } });
+    await db.mediaItem.create({ data: base });
+    expect((await runRetention(db)).media).toBe(1);
+    expect(await db.mediaItem.count()).toBe(1);
   });
 
   it("rate limits floods", async () => {
