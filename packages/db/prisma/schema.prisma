@@ -1,0 +1,152 @@
+// Data model for stranger-chat.
+// Privacy rule: message content is never stored here during normal chats.
+// See docs/safety.md for what is kept, when, and for how long.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// A Discord user who has interacted with the bot. `id` is the Discord user id.
+model User {
+  id             String    @id
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  lastSeenAt     DateTime  @default(now())
+  /// Set when the user confirmed they are 18 or older.
+  ageConfirmedAt DateTime?
+  /// Version of the rules/ToS the user accepted; null = not accepted.
+  tosVersion     Int?
+  tosAcceptedAt  DateTime?
+  /// Adult (NSFW) mode. Only matched with others who also opted in.
+  nsfwOptIn      Boolean   @default(false)
+  /// Lower-case interest tags, max 10.
+  interests      String[]  @default([])
+
+  sessionsA      ChatSession[] @relation("SessionUserA")
+  sessionsB      ChatSession[] @relation("SessionUserB")
+  ratingsGiven   Rating[]      @relation("RatingRater")
+  ratingsGot     Rating[]      @relation("RatingRatee")
+  reportsFiled   Report[]      @relation("ReportReporter")
+  reportsAgainst Report[]      @relation("ReportReported")
+  bans           Ban[]
+}
+
+enum EndReason {
+  STOP
+  SKIP
+  PARTNER_UNREACHABLE
+  BANNED
+  IDLE
+  RESTART
+}
+
+/// One 1:1 chat between two strangers. No message content is stored.
+model ChatSession {
+  id              String     @id @default(cuid())
+  userAId         String
+  userBId         String
+  userA           User       @relation("SessionUserA", fields: [userAId], references: [id])
+  userB           User       @relation("SessionUserB", fields: [userBId], references: [id])
+  nsfw            Boolean    @default(false)
+  sharedInterests String[]   @default([])
+  startedAt       DateTime   @default(now())
+  endedAt         DateTime?
+  endedById       String?
+  endReason       EndReason?
+  messageCount    Int        @default(0)
+
+  ratings         Rating[]
+  reports         Report[]
+
+  @@index([userAId, startedAt])
+  @@index([userBId, startedAt])
+  @@index([endedAt])
+}
+
+/// 1-5 rating one participant gives the other after a chat.
+model Rating {
+  id        String      @id @default(cuid())
+  createdAt DateTime    @default(now())
+  sessionId String
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  raterId   String
+  rater     User        @relation("RatingRater", fields: [raterId], references: [id])
+  rateeId   String
+  ratee     User        @relation("RatingRatee", fields: [rateeId], references: [id])
+  score     Int
+
+  @@unique([sessionId, raterId])
+  @@index([rateeId])
+}
+
+enum ReportReason {
+  MINOR
+  CSAM
+  NON_CONSENSUAL
+  HARASSMENT
+  HATE
+  SPAM_SCAM
+  UNWANTED_NSFW
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+model Report {
+  id             String       @id @default(cuid())
+  createdAt      DateTime     @default(now())
+  sessionId      String?
+  session        ChatSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  reporterId     String
+  reporter       User         @relation("ReportReporter", fields: [reporterId], references: [id])
+  reportedId     String
+  reported       User         @relation("ReportReported", fields: [reportedId], references: [id])
+  reason         ReportReason
+  details        String?
+  status         ReportStatus @default(OPEN)
+  resolvedAt     DateTime?
+  resolvedById   String?
+  resolutionNote String?
+
+  @@unique([sessionId, reporterId])
+  @@index([status, createdAt])
+  @@index([reportedId])
+}
+
+enum BanReason {
+  MINOR
+  CSAM
+  NON_CONSENSUAL
+  HARASSMENT
+  HATE
+  SPAM_SCAM
+  REPORT_THRESHOLD
+  OTHER
+}
+
+model Ban {
+  id          String    @id @default(cuid())
+  createdAt   DateTime  @default(now())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  reason      BanReason
+  note        String?
+  /// null = permanent
+  expiresAt   DateTime?
+  /// Discord id of the admin, or "system" for automatic bans.
+  createdById String    @default("system")
+  liftedAt    DateTime?
+  liftedById  String?
+
+  @@index([userId, liftedAt])
+}
