@@ -6,6 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "start": "node start.mjs",
     "build": "pnpm -r build",
     "typecheck": "pnpm db:build && pnpm -r --filter '!@stranger-chat/db' typecheck",
     "test": "pnpm db:build && pnpm -r test",
@@ -16,5 +17,6 @@
     "bot:register": "pnpm --filter @stranger-chat/bot register",
     "db:build": "pnpm --filter @stranger-chat/db build",
     "web:dev": "pnpm --filter @stranger-chat/web dev"
-  }
+  },
+  "main": "start.mjs"
 }
