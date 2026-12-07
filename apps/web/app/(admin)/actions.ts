@@ -1,6 +1,6 @@
 "use server";
 
-import { Agency, BanReason, FlagStatus, ReportStatus } from "@stranger-chat/db";
+import { Agency, BanReason, FlagKind, FlagStatus, MediaStatus, ReportStatus } from "@stranger-chat/db";
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
@@ -145,4 +145,84 @@ export async function setLegalHold(f: FormData) {
   const ev = await db().evidence.update({ where: { id }, data: { legalHold: hold } });
   await audit(staff, hold ? "evidence.hold" : "evidence.release", `session:${ev.sessionId}`);
   revalidatePath("/");
+}
+
+// --- Media review -------------------------------------------------------------------------
+
+/** Returns the link only to staff, and logs every look. The page never contains links up front. */
+export async function revealMedia(id: string): Promise<{ url: string; contentType: string | null } | null> {
+  const staff = await requireStaff();
+  const item = await db().mediaItem.findUnique({ where: { id } });
+  if (!item || !item.url) return null;
+  await audit(staff, "media.reveal", `media:${id}`, `from user:${item.senderId}`);
+  return { url: item.url, contentType: item.contentType };
+}
+
+export async function markMediaOk(f: FormData) {
+  const staff = await requireStaff();
+  const ids = f.getAll("id").map(String).filter(Boolean);
+  if (ids.length === 0) return;
+  await db().mediaItem.updateMany({
+    where: { id: { in: ids }, status: MediaStatus.PENDING },
+    data: { status: MediaStatus.OK, reviewedAt: new Date(), reviewedById: staff.id },
+  });
+  await audit(staff, "media.ok", `media:${ids.length === 1 ? ids[0] : `${ids.length} items`}`);
+  revalidatePath("/media");
+}
+
+/** Rule break that isn't child safety, e.g. nudes outside Adult mode: optional ban, item closed. */
+export async function actionMedia(f: FormData) {
+  const staff = await requireStaff();
+  const id = str(f, "id");
+  const item = await db().mediaItem.update({
+    where: { id },
+    data: { status: MediaStatus.ACTIONED, reviewedAt: new Date(), reviewedById: staff.id },
+  });
+  const ban = parseBan(f);
+  if (ban) {
+    await db().user.upsert({ where: { id: item.senderId }, create: { id: item.senderId }, update: {} });
+    await applyBan(staff.id, item.senderId, ban, `Media ${id}: ${str(f, "note")}`);
+  }
+  await audit(staff, "media.action", `user:${item.senderId}`, ban ? `ban ${ban.reason} until ${ban.expiresAt?.toISOString() ?? "permanent"}` : str(f, "note"));
+  revalidatePath("/media");
+}
+
+/**
+ * Child-safety case: permanent CSAM ban, the link is wiped so nobody can open it again,
+ * a severity-3 flag and a Kripos escalation draft are created, and the chat's evidence is held.
+ */
+export async function mediaChildSafety(f: FormData) {
+  const staff = await requireStaff();
+  const id = str(f, "id");
+  const item = await db().mediaItem.update({
+    where: { id },
+    data: { status: MediaStatus.ACTIONED, reviewedAt: new Date(), reviewedById: staff.id, url: "" },
+  });
+  await db().user.upsert({ where: { id: item.senderId }, create: { id: item.senderId }, update: {} });
+  await applyBan(staff.id, item.senderId, { reason: BanReason.CSAM, expiresAt: null }, `Media review ${id}`);
+  await db().flag.create({
+    data: {
+      userId: item.senderId,
+      sessionId: item.sessionId,
+      kind: FlagKind.MEDIA_CHILD_SAFETY,
+      severity: 3,
+      detail: `Image marked as child safety in media review (${item.name}). Receiver: ${item.receiverId}`,
+      status: FlagStatus.ACTIONED,
+      reviewedAt: new Date(),
+      reviewedById: staff.id,
+    },
+  });
+  await db().escalation.create({
+    data: {
+      userId: item.senderId,
+      sessionId: item.sessionId,
+      agency: Agency.KRIPOS,
+      notes: `From media review: ${item.name} sent ${item.createdAt.toISOString()} to ${item.receiverId}. Also report the message to Discord (dis.gd/report).`,
+      createdById: staff.id,
+    },
+  });
+  await db().evidence.updateMany({ where: { sessionId: item.sessionId }, data: { legalHold: true } });
+  await audit(staff, "media.child_safety", `user:${item.senderId}`, `media:${id}`);
+  revalidatePath("/media");
+  revalidatePath("/escalations");
 }
