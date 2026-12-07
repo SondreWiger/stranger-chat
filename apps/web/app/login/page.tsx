@@ -1,8 +1,10 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions, roleOf } from "@/lib/auth";
-import { missingEnv } from "@/lib/env-check";
-import { SignInButton } from "./sign-in";
+import { discordLoginEnabled, missingEnv, passwordLoginEnabled } from "@/lib/env-check";
+import { PasswordForm, SignInButton } from "./sign-in";
+
+export const dynamic = "force-dynamic";
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (missingEnv().length > 0) redirect("/setup");
@@ -15,7 +17,10 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <h1 className="mb-1 text-xl font-semibold">Stranger Chat · Staff</h1>
         <p className="mb-6 text-sm text-zinc-400">Moderators and admins only.</p>
         {error && <p className="mb-4 rounded-md bg-red-500/10 p-2 text-sm text-red-300">{errorText(error)}</p>}
-        <SignInButton />
+        <div className="space-y-4">
+          {passwordLoginEnabled() && <PasswordForm />}
+          {discordLoginEnabled() && <SignInButton />}
+        </div>
       </div>
     </main>
   );

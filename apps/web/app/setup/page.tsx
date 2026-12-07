@@ -27,7 +27,7 @@ export default function Setup() {
         })}
       </ul>
       <p className="text-sm text-zinc-400">
-        Also add <code>https://&lt;this-site&gt;/api/auth/callback/discord</code> under OAuth2 → Redirects in the Discord Developer Portal. Full steps: <code>docs/setup.md</code>, section 5.
+        Using Discord login instead of a password? Also add <code>https://&lt;this-site&gt;/api/auth/callback/discord</code> under OAuth2 → Redirects in the Discord Developer Portal. Full steps: <code>docs/setup.md</code>, section 5.
       </p>
     </main>
   );
