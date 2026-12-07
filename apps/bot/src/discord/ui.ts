@@ -11,7 +11,14 @@ import {
 } from "discord.js";
 import { ReportReason } from "@stranger-chat/db";
 
-export const COLORS = { info: 0x5865f2, ok: 0x57f287, warn: 0xfee75c, danger: 0xed4245, muted: 0x2b2d31 };
+/** Embed side-stripe colours, from the brand palette (brand/README.md). */
+export const COLORS = {
+  info: 0xff6b57, // Coral: the brand colour, for normal bot messages
+  ok: 0x2ec4a6, // Mint: connected, saved, done
+  warn: 0xffc145, // Sun: not sent, slow down
+  danger: 0xd7263d, // Alert red: bans, reports, child safety
+  muted: 0x6b6680, // Slate: chat ended, neutral notices
+};
 
 /** Custom ids. Keep short: Discord caps them at 100 chars. */
 export const ID = {
