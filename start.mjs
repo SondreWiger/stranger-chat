@@ -12,6 +12,12 @@ import { fileURLToPath } from "node:url";
 
 const root = dirname(fileURLToPath(import.meta.url));
 process.chdir(root);
+const major = Number(process.versions.node.split(".")[0]);
+if (major < 22) {
+  console.log(`[start] This server runs Node ${process.versions.node}, but the bot needs Node 22 or newer.`);
+  console.log("[start] In your host's Startup settings, change the Docker image / Node version to 22, then restart.");
+  process.exit(1);
+}
 if (existsSync(".env")) process.loadEnvFile(".env");
 
 const BRANCH = process.env.DEPLOY_BRANCH || "main";
