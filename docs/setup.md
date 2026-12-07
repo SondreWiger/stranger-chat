@@ -5,7 +5,7 @@
 | Bot | Oracle Cloud "Always Free" VM, in Docker | Free (card needed at sign-up for an identity check only) |
 | Database | Neon Postgres free tier | Free, no card |
 | Admin dashboard | Vercel Hobby | Free |
-| Deploys | GitHub Actions: every push to `main` is tested, then deployed to the VM | Free within the 2,000 included minutes a month |
+| Deploys | The server pulls `main` every minute and rebuilds on change (or GitHub Actions, if your account has them) | Free |
 
 Why the bot isn't on Vercel: a Discord bot keeps a connection to Discord open all the time. Vercel only runs short requests, so the bot needs a small always-on server.
 
@@ -56,7 +56,25 @@ Migrations run automatically when the bot container starts.
    ```
    Re-run the `register.js` line whenever commands change.
 
-## 4. Automatic deploys from GitHub
+## 4. Automatic deploys
+
+Pick one. Both mean: push to `main` and the bot updates itself.
+
+### Option A: the server pulls (recommended, no GitHub Actions needed)
+
+The server checks GitHub every minute and rebuilds when `main` has changed. On the server:
+
+```sh
+crontab -e
+# add this line, save and quit:
+* * * * * flock -n /tmp/stranger-chat-deploy.lock ~/stranger-chat/deploy/autodeploy.sh >> ~/autodeploy.log 2>&1
+```
+
+See what it did with `tail ~/autodeploy.log`. Run the tests yourself before merging (`pnpm test`).
+
+### Option B: GitHub Actions pushes
+
+Needs working GitHub Actions on your account. The workflow in `.github/workflows/ci.yml` runs the tests on every PR, then deploys `main` over SSH.
 
 1. Make a key the GitHub Action will use to log in to the server (run on the server):
    ```sh
@@ -68,7 +86,7 @@ Migrations run automatically when the bot container starts.
    - `SERVER_HOST`: the VM's public IP
    - `SERVER_USER`: `ubuntu`
    - `SERVER_SSH_KEY`: the private key you copied
-3. Every push to `main` now runs the tests, then pulls and rebuilds on the server. Until the secrets exist, the deploy step is skipped.
+3. Until the secrets exist, the deploy step is skipped. Don't use both options at once.
 
 ## Local development
 
