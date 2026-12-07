@@ -10,6 +10,8 @@ it by itself.
 
 ## 1. Create the server
 New server → **Node.js** → any name. Don't add a database there; ours is on Neon.
+In **Startup**, set the Docker image / Node version to **22**. The default may be older, and the bot needs 22 or newer.
+In **Startup**, set the Docker image / Node version to **22** (the default may be older, and the bot needs 22+).
 
 ## 2. Get the code onto it
 The repo is private, so the server needs a read-only GitHub token:
