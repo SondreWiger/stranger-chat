@@ -14,6 +14,7 @@
     "db:deploy": "pnpm --filter @stranger-chat/db migrate:deploy",
     "bot:dev": "pnpm --filter @stranger-chat/bot dev",
     "bot:register": "pnpm --filter @stranger-chat/bot register",
-    "db:build": "pnpm --filter @stranger-chat/db build"
+    "db:build": "pnpm --filter @stranger-chat/db build",
+    "web:dev": "pnpm --filter @stranger-chat/web dev"
   }
 }

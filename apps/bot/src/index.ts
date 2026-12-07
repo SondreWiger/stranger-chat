@@ -79,6 +79,14 @@ client.once(Events.ClientReady, async (c) => {
     evidence.sweep();
     queueJoins.prune();
   });
+  // Bans made in the dashboard: end the banned person's chat or queue spot within a few seconds.
+  let lastBanCheck = new Date();
+  every(10_000, "ban sync", async () => {
+    const since = lastBanCheck;
+    lastBanCheck = new Date();
+    const fresh = await db.ban.findMany({ where: { createdAt: { gte: since }, liftedAt: null }, select: { userId: true } });
+    for (const b of fresh) await chat.removeUser(b.userId);
+  });
   every(6 * 60 * 60_000, "retention", () => runRetention(db));
   void runRetention(db).catch((err) => log.error("retention failed", errInfo(err)));
 });
