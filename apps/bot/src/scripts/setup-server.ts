@@ -63,7 +63,10 @@ async function text(
   topic: string,
   overwrites?: OverwriteResolvable[],
 ): Promise<{ channel: TextChannel; created: boolean }> {
-  const existing = guild.channels.cache.find((c) => c.type === ChannelType.GuildText && c.name === name) as TextChannel | undefined;
+  // Channel names carry a brand emoji ("👋・welcome"). Match on the part after "・" too, so channels
+  // made before the rebrand, or renamed by hand, are found and not created twice.
+  const base = (n: string) => n.split("・").pop();
+  const existing = guild.channels.cache.find((c) => c.type === ChannelType.GuildText && base(c.name) === base(name)) as TextChannel | undefined;
   if (existing) return { channel: existing, created: false };
   say(`+ #${name}`);
   const channel = await guild.channels.create({
@@ -77,7 +80,7 @@ async function text(
   return { channel, created: true };
 }
 
-const embed = (title: string, description: string, color = 0x5865f2) => new EmbedBuilder().setTitle(title).setDescription(description).setColor(color);
+const embed = (title: string, description: string, color = 0xff6b57) => new EmbedBuilder().setTitle(title).setDescription(description).setColor(color);
 
 async function main(guild: Guild) {
   await guild.roles.fetch();
@@ -93,9 +96,9 @@ async function main(guild: Guild) {
   say("• server: verification High, explicit media filter for everyone, notifications @mentions only");
 
   // --- Roles ---
-  const admin = await role(guild, "Admin", { color: 0xed4245, hoist: true, permissions: [PermissionFlagsBits.Administrator] });
+  const admin = await role(guild, "Admin", { color: 0xff6b57, hoist: true, permissions: [PermissionFlagsBits.Administrator] });
   const mod = await role(guild, "Moderator", {
-    color: 0x57f287,
+    color: 0x2ec4a6,
     hoist: true,
     permissions: [
       PermissionFlagsBits.KickMembers,
@@ -122,22 +125,22 @@ async function main(guild: Guild) {
   ];
 
   const info = await category(guild, "📌 START HERE", readOnly);
-  const welcome = await text(guild, info, "welcome", "What this is and how to start chatting", readOnly);
-  const rules = await text(guild, info, "rules", "The rules. Breaking them gets you banned.", readOnly);
-  await text(guild, info, "announcements", "Updates and downtime", readOnly);
+  const welcome = await text(guild, info, "👋・welcome", "What this is and how to start chatting", readOnly);
+  const rules = await text(guild, info, "📜・rules", "The rules. Breaking them gets you banned.", readOnly);
+  await text(guild, info, "📣・announcements", "Updates and downtime", readOnly);
 
   const support = await category(guild, "🛟 SUPPORT", []);
-  const help = await text(guild, support, "help", "Questions about the bot. Never post personal info or anything explicit here.", noMedia);
-  const appeals = await text(guild, support, "appeals", "How to appeal a ban", readOnly);
-  await text(guild, support, "feedback", "Ideas and bug reports", noMedia);
+  const help = await text(guild, support, "❓・help", "Questions about the bot. Never post personal info or anything explicit here.", noMedia);
+  const appeals = await text(guild, support, "⚖️・appeals", "How to appeal a ban", readOnly);
+  await text(guild, support, "💡・feedback", "Ideas and bug reports", noMedia);
 
   const community = await category(guild, "💬 COMMUNITY", []);
-  await text(guild, community, "general", "SFW chat only. No explicit content, no hookup requests, no sharing socials.", noMedia);
+  await text(guild, community, "💬・general", "SFW chat only. No explicit content, no hookup requests, no sharing socials.", noMedia);
 
   const staff = await category(guild, "🔒 STAFF", staffOnly);
-  const alerts = await text(guild, staff, "mod-alerts", "Automatic safety alerts from the bot. Child-safety alerts first.", staffOnly);
-  await text(guild, staff, "mod-chat", "Staff discussion", staffOnly);
-  const modLog = await text(guild, staff, "mod-log", "AutoMod and moderation log", staffOnly);
+  const alerts = await text(guild, staff, "🚨・mod-alerts", "Automatic safety alerts from the bot. Child-safety alerts first.", staffOnly);
+  await text(guild, staff, "🗨️・mod-chat", "Staff discussion", staffOnly);
+  const modLog = await text(guild, staff, "📋・mod-log", "AutoMod and moderation log", staffOnly);
 
   // --- Messages (only when the channel was just created, so re-runs don't spam) ---
   const addBot = new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -148,7 +151,7 @@ async function main(guild: Guild) {
     await welcome.channel.send({
       embeds: [
         embed(
-          "Welcome to Stranger Chat",
+          "Welcome to RandomChat",
           [
             "Chat 1:1 with random strangers, anonymously, in your DMs with the bot. **18+ only.**",
             "",
@@ -181,7 +184,7 @@ async function main(guild: Guild) {
             "",
             "Breaking these gets you suspended or banned, here and in the bot.",
           ].join("\n"),
-          0xed4245,
+          0xd7263d,
         ),
       ],
       components: rulesUrl ? [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(rulesUrl).setLabel("Full rules and privacy"))] : [],
