@@ -74,7 +74,7 @@ See what it did with `tail ~/autodeploy.log`. Run the tests yourself before merg
 
 ### Option B: GitHub Actions pushes
 
-Needs working GitHub Actions on your account. The workflow in `.github/workflows/ci.yml` runs the tests on every PR, then deploys `main` over SSH.
+Needs working GitHub Actions on your account. The workflow in `.github/workflows/ci.yml` is manual-only for now; switch its `on:` block as described at the top of the file to run tests on every PR and deploy `main` over SSH.
 
 1. Make a key the GitHub Action will use to log in to the server (run on the server):
    ```sh
