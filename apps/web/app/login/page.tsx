@@ -1,9 +1,11 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions, roleOf } from "@/lib/auth";
+import { missingEnv } from "@/lib/env-check";
 import { SignInButton } from "./sign-in";
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  if (missingEnv().length > 0) redirect("/setup");
   const session = (await getServerSession(authOptions)) as { discordId?: string } | null;
   if (roleOf(session?.discordId)) redirect("/");
   const { error } = await searchParams;
