@@ -10,7 +10,7 @@ Monorepo layout:
 | `apps/web` | Admin dashboard (Next.js) deployed on Vercel. |
 | `packages/db` | Prisma schema and client shared by the bot and the dashboard (Postgres). |
 
-Everything runs on free tiers. See [docs/setup.md](docs/setup.md) to get it running.
+Everything runs on free tiers. See [docs/setup.md](docs/setup.md) to get it running and [docs/safety.md](docs/safety.md) for the safety and privacy design.
 
 ## How a chat works
 

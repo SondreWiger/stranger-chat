@@ -20,6 +20,8 @@ import { parseInterests } from "../matching/matcher.js";
 import type { ChatService } from "../services/chat.js";
 import type { FeedbackService } from "../services/feedback.js";
 import type { UserService } from "../services/users.js";
+import { fileAppeal } from "../services/appeals.js";
+import { deleteUserData } from "../services/retention.js";
 import {
   COLORS,
   ID,
@@ -121,6 +123,36 @@ export function createInteractionHandler(deps: InteractionDeps) {
       await i.reply(asReply(helpMessage(cfg)));
       return;
     }
+    // These work for banned users too.
+    if (i.commandName === "appeal") {
+      const res = await fileAppeal(deps.db, i.user.id, i.options.getString("message", true));
+      const text = {
+        created: "Your appeal was sent. A moderator will look at it, and the bot will DM you the answer.",
+        "not-banned": "You're not banned, so there's nothing to appeal.",
+        pending: "You already have an appeal waiting. Please be patient.",
+        cooldown: "Your last appeal was turned down recently. You can appeal again 30 days after that decision.",
+      }[res];
+      await i.reply(asReply(notice("Appeal", text, res === "created" ? COLORS.ok : COLORS.muted)));
+      return;
+    }
+    if (i.commandName === "deletedata") {
+      await i.reply({
+        embeds: [
+          new EmbedBuilder()
+            .setColor(COLORS.warn)
+            .setTitle("Delete your data?")
+            .setDescription(
+              "This deletes your settings, interests, ratings and chat history, and you'll need to accept the rules again.\n\nBans, reports and evidence from reported chats are kept until they expire, because they protect other users.",
+            ),
+        ],
+        components: [
+          new ActionRowBuilder<ButtonBuilder>().addComponents(
+            new ButtonBuilder().setCustomId(ID.deleteData).setStyle(ButtonStyle.Danger).setLabel("Delete my data"),
+          ),
+        ],
+      });
+      return;
+    }
     const user = await gate(i);
     if (!user) return;
 
@@ -163,6 +195,9 @@ export function createInteractionHandler(deps: InteractionDeps) {
         return;
       }
       case "nsfw":
+        if (user.nsfwLocked) {
+          return void (await i.reply(asReply(notice("Adult mode is locked", "Adult mode is paused on your account while moderators review a report. You can still use normal mode."))));
+        }
         if (user.nsfwOptIn) return void (await i.reply(asReply(notice("Adult mode is already on", "Turn it off in `/settings`."))));
         return void (await i.reply(asReply(nsfwConfirmMessage())));
       case "settings":
@@ -190,6 +225,15 @@ export function createInteractionHandler(deps: InteractionDeps) {
       return void (await i.update(asUpdate(underageMessage())));
     }
 
+    if (id === ID.deleteData) {
+      chat.dequeue(i.user.id);
+      const live = chat.sessionOf(i.user.id);
+      if (live) await chat.endSession(live, EndReason.STOP, i.user.id);
+      const res = await deleteUserData(deps.db, i.user.id);
+      log.info("user data deletion", { res });
+      return void (await i.update(asUpdate(notice("Done", res === "deleted" ? "Your data was deleted." : "Your data was deleted, except records we must keep for safety.", COLORS.ok))));
+    }
+
     const user = await gate(i);
     if (!user) return;
 
@@ -212,6 +256,7 @@ export function createInteractionHandler(deps: InteractionDeps) {
       return;
     }
     if (id === ID.nsfwConfirm) {
+      if (user.nsfwLocked) return void (await i.update(asUpdate(notice("Adult mode is locked", "Adult mode is paused on your account while moderators review a report."))));
       await users.setNsfw(user.id, true);
       if (chat.dequeue(user.id)) await chat.enqueue({ ...user, nsfwOptIn: true });
       return void (await i.update(asUpdate(notice("Adult mode is on", "Applies from your next chat. Turn it off any time in `/settings`.", COLORS.ok))));
@@ -325,6 +370,7 @@ function helpMessage(cfg: Config): MessageCreateOptions {
     "`/nsfw` Adult mode (18+, both people must turn it on)",
     "`/settings` your mode and interests",
     "`/stats` your chat stats",
+    "`/appeal` appeal a ban, `/deletedata` delete your data",
     "",
     "Images you receive are hidden behind a spoiler until you click them.",
   ];
@@ -344,7 +390,7 @@ async function statsMessage(users: UserService, id: string): Promise<MessageCrea
       `Chats: **${s.chats}**`,
       `Time chatting: **${s.totalMinutes} min** (longest ${s.longestMinutes} min)`,
       `Messages in your chats: **${s.messages}**`,
-      `Your rating: **${rating}**`,
+      `Your rating (last 90 days): **${rating}**`,
       `Ratings you've given: **${s.ratingsGiven}**`,
       `Member since <t:${Math.floor(s.memberSince.getTime() / 1000)}:D>`,
     ].join("\n"),

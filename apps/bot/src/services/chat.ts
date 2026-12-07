@@ -74,7 +74,9 @@ export class ChatService {
     if (this.byUser.has(user.id)) return "in-chat";
     if (this.queue.has(user.id)) return "already-queued";
     this.blocks.set(user.id, await this.loadBlocks(user.id));
-    this.queue.set(user.id, { userId: user.id, interests: user.interests, nsfw: user.nsfwOptIn, joinedAt });
+    // Adult mode only if opted in and not locked by moderators.
+    const nsfw = user.nsfwOptIn && !user.nsfwLocked;
+    this.queue.set(user.id, { userId: user.id, interests: user.interests, nsfw, joinedAt });
     log.debug("queued", { queued: this.queue.size });
     queueMicrotask(() => void this.tick());
     return "queued";
@@ -219,7 +221,9 @@ export class ChatService {
     const s = this.byUser.get(user.id);
     if (s) await this.endSession(s, EndReason.SKIP, user.id, { notify: [this.partnerOf(s, user.id)] });
     const res = await this.enqueue(user);
-    if (res !== "in-chat") await this.transport.send(user.id, queuedMessage({ nsfw: user.nsfwOptIn, interests: user.interests }));
+    if (res !== "in-chat") {
+      await this.transport.send(user.id, queuedMessage({ nsfw: user.nsfwOptIn && !user.nsfwLocked, interests: user.interests }));
+    }
   }
 
   /** Ends any chat and queue entry for a user who was just banned. */
