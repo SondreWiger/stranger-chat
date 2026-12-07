@@ -28,5 +28,6 @@ No message content is stored during normal chats.
 2. [docs/setup.md](docs/setup.md): Discord app, Neon database, Oracle server, auto-deploy, Vercel dashboard.
    - No card for Oracle? Run the bot on Wispbyte instead: [docs/wispbyte.md](docs/wispbyte.md).
 3. [docs/server.md](docs/server.md): companion server, mod alerts, AutoMod.
+   - Day-to-day changes and settings: [docs/how-to-change.md](docs/how-to-change.md).
 4. Test with two accounts of your own: onboarding, matching, a spoilered image, `/report`, and check that the report shows up in the dashboard.
 5. Optional but recommended: apply for Microsoft PhotoDNA and set `PHOTODNA_KEY` (see [docs/safety.md](docs/safety.md)).
