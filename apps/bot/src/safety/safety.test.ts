@@ -48,7 +48,7 @@ d("safety", () => {
 
   beforeEach(async () => {
     await db.$executeRawUnsafe(
-      'TRUNCATE "Rating","Report","Ban","ChatSession","User","Flag","Evidence","Appeal","Escalation" CASCADE',
+      'TRUNCATE "Rating","Report","Ban","ChatSession","User","Flag","Evidence","Appeal","Escalation","AuditLog" CASCADE',
     );
     t = new FakeTransport();
     alerts = [];

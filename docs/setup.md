@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Bot | Oracle Cloud "Always Free" VM, in Docker | Free (card needed at sign-up for an identity check only) |
 | Database | Neon Postgres free tier | Free, no card |
-| Admin dashboard | Vercel Hobby | Free |
+| Admin dashboard | Vercel Hobby (`apps/web`) | Free |
 | Deploys | The server pulls `main` every minute and rebuilds on change (or GitHub Actions, if your account has them) | Free |
 
 Why the bot isn't on Vercel: a Discord bot keeps a connection to Discord open all the time. Vercel only runs short requests, so the bot needs a small always-on server.
@@ -88,6 +88,24 @@ Needs working GitHub Actions on your account. The workflow in `.github/workflows
    - `SERVER_SSH_KEY`: the private key you copied
 3. Until the secrets exist, the deploy step is skipped. Don't use both options at once.
 
+## 5. Admin dashboard (Vercel)
+
+The dashboard is in `apps/web`. It's where moderators handle reports, flags, bans, appeals and escalations, and it hosts the public `/rules` and `/privacy` pages.
+
+1. **Vercel project settings → Build and Deployment → Root Directory: `apps/web`.** Leave "Include files outside the root directory" on. `apps/web/vercel.json` sets the install and build commands.
+2. **Environment variables** (see `apps/web/.env.example`):
+   - `DATABASE_URL`: the same Neon pooled URL as the bot
+   - `NEXTAUTH_SECRET`: a random string (`openssl rand -base64 32`)
+   - `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`: Developer Portal → OAuth2
+   - `ADMIN_DISCORD_IDS`: your Discord user id (Discord settings → Advanced → Developer Mode, then right-click your name → Copy User ID). Separate several with commas.
+   - `MOD_DISCORD_IDS`: moderators. They can handle reports, flags, bans and appeals, but can't escalate, set legal holds or lift child-safety bans.
+   - `DISCORD_BOT_TOKEN` (optional): lets the dashboard DM people the outcome of their appeal.
+3. **Discord Developer Portal → OAuth2 → Redirects:** add `https://<your-project>.vercel.app/api/auth/callback/discord`.
+4. Redeploy. Sign in at `https://<your-project>.vercel.app`.
+5. In the bot's `.env` on the server, set `RULES_URL=https://<your-project>.vercel.app/rules` and `DASHBOARD_URL=https://<your-project>.vercel.app`.
+
+Every push to `main` redeploys the dashboard, and every branch gets a preview URL, so no GitHub Actions are needed.
+
 ## Local development
 
 ```sh
@@ -97,5 +115,6 @@ pnpm db:migrate                 # create tables
 pnpm db:build                   # build the shared database client
 pnpm bot:register               # register slash commands
 pnpm bot:dev                    # run the bot with reload
+pnpm web:dev                    # dashboard on http://localhost:3000 (needs apps/web/.env.local)
 TEST_DATABASE_URL=postgresql://… pnpm test   # integration tests wipe that database
 ```

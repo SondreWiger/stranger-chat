@@ -7,6 +7,8 @@ const DAY = 24 * 60 * 60 * 1000;
 export const RETENTION = {
   /** Chat metadata (who, when, how long; never content) and the ratings on it. */
   sessionsDays: 90,
+  /** Dashboard audit log. */
+  auditDays: 730,
   /** Closed reports and reviewed flags. */
   closedCasesDays: 365,
   /** Lifted or expired bans, and decided appeals. */
@@ -49,6 +51,8 @@ export async function runRetention(db: PrismaClient, now = new Date()) {
   await db.appeal.deleteMany({ where: { banId: { in: oldBans.map((b) => b.id) } } });
   const bans = await db.ban.deleteMany({ where: { id: { in: oldBans.map((b) => b.id) } } });
 
+  const audit = await db.auditLog.deleteMany({ where: { createdAt: { lt: before(RETENTION.auditDays) } } });
+
   const users = await db.user.deleteMany({
     where: {
       lastSeenAt: { lt: before(RETENTION.inactiveUsersDays) },
@@ -69,6 +73,7 @@ export async function runRetention(db: PrismaClient, now = new Date()) {
     sessions: sessions.count,
     bans: bans.count,
     users: users.count,
+    audit: audit.count,
   };
   log.info("retention run", summary);
   return summary;

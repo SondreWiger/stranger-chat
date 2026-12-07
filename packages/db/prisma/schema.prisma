@@ -263,3 +263,22 @@ model Escalation {
 
   @@index([status])
 }
+
+// ---------------------------------------------------------------------------
+// Dashboard (phase 3)
+// ---------------------------------------------------------------------------
+
+/// Every moderator action from the dashboard. Kept 2 years.
+model AuditLog {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  /// Discord id of the moderator.
+  actorId   String
+  action    String
+  /// e.g. "user:123", "report:abc"
+  target    String
+  detail    String?
+
+  @@index([createdAt])
+  @@index([target])
+}

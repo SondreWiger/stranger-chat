@@ -1,0 +1,20 @@
+import { getServerSession } from "next-auth";
+import { redirect } from "next/navigation";
+import { authOptions, roleOf } from "@/lib/auth";
+import { SignInButton } from "./sign-in";
+
+export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const session = (await getServerSession(authOptions)) as { discordId?: string } | null;
+  if (roleOf(session?.discordId)) redirect("/");
+  const { error } = await searchParams;
+  return (
+    <main className="grid min-h-screen place-items-center p-6">
+      <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-8 text-center">
+        <h1 className="mb-1 text-xl font-semibold">Stranger Chat · Staff</h1>
+        <p className="mb-6 text-sm text-zinc-400">Moderators and admins only.</p>
+        {error && <p className="mb-4 rounded-md bg-red-500/10 p-2 text-sm text-red-300">That Discord account isn't on the staff list.</p>}
+        <SignInButton />
+      </div>
+    </main>
+  );
+}
