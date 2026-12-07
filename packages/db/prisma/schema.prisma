@@ -27,6 +27,8 @@ model User {
   nsfwOptIn      Boolean   @default(false)
   /// Lower-case interest tags, max 10.
   interests      String[]  @default([])
+  /// Adult mode blocked pending moderator review (e.g. after a "might be a minor" report).
+  nsfwLocked     Boolean   @default(false)
 
   sessionsA      ChatSession[] @relation("SessionUserA")
   sessionsB      ChatSession[] @relation("SessionUserB")
@@ -114,6 +116,8 @@ model Report {
   reason         ReportReason
   details        String?
   status         ReportStatus @default(OPEN)
+  /// Child-safety reports are handled first.
+  priority       Int          @default(1)
   resolvedAt     DateTime?
   resolvedById   String?
   resolutionNote String?
@@ -149,4 +153,113 @@ model Ban {
   liftedById  String?
 
   @@index([userId, liftedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Safety (phase 2)
+// ---------------------------------------------------------------------------
+
+enum FlagKind {
+  /// Text suggesting the author is under 18.
+  MINOR_SIGNAL
+  /// Grooming patterns: secrecy, isolation, moving a minor off-platform.
+  GROOMING_SIGNAL
+  /// Image matched a known CSAM hash.
+  CSAM_MATCH
+  /// Was chatting in Adult mode with someone who turned out to be a minor.
+  MINOR_CONTACT
+  BAD_LINK
+  SPAM
+  /// Too many reports in a short time.
+  REPORT_THRESHOLD
+}
+
+enum FlagStatus {
+  OPEN
+  DISMISSED
+  ACTIONED
+}
+
+/// Something automated systems noticed. Severity 3 = child safety, reviewed first.
+model Flag {
+  id           String     @id @default(cuid())
+  createdAt    DateTime   @default(now())
+  userId       String
+  sessionId    String?
+  kind         FlagKind
+  severity     Int
+  /// What matched (rule name and short excerpt), never whole conversations.
+  detail       String
+  status       FlagStatus @default(OPEN)
+  reviewedAt   DateTime?
+  reviewedById String?
+
+  @@index([status, severity, createdAt])
+  @@index([userId])
+}
+
+/// Last messages of a reported or flagged chat, kept for moderators and, if needed, the police.
+/// Deleted automatically at `expiresAt` unless `legalHold` is set.
+model Evidence {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  sessionId String
+  /// Why it was kept, e.g. "report:<id>" or "flag:<id>".
+  trigger   String
+  /// [{ at, from, content, attachments: [{ name, contentType, size, url }] }]
+  messages  Json
+  expiresAt DateTime
+  legalHold Boolean  @default(false)
+
+  @@unique([sessionId, trigger])
+  @@index([expiresAt])
+}
+
+enum AppealStatus {
+  PENDING
+  ACCEPTED
+  DENIED
+}
+
+model Appeal {
+  id          String       @id @default(cuid())
+  createdAt   DateTime     @default(now())
+  userId      String
+  banId       String
+  text        String
+  status      AppealStatus @default(PENDING)
+  decidedAt   DateTime?
+  decidedById String?
+  response    String?
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+enum Agency {
+  NCMEC
+  KRIPOS
+  OTHER
+}
+
+enum EscalationStatus {
+  DRAFT
+  SUBMITTED
+}
+
+/// A case handed to the authorities. Created by admins from the dashboard.
+model Escalation {
+  id            String           @id @default(cuid())
+  createdAt     DateTime         @default(now())
+  userId        String
+  sessionId     String?
+  agency        Agency
+  status        EscalationStatus @default(DRAFT)
+  reference     String?
+  notes         String?
+  createdById   String
+  submittedAt   DateTime?
+  submittedById String?
+
+  @@index([status])
 }

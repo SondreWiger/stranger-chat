@@ -25,6 +25,10 @@ export const commands = [
   dmCommand("settings", "See and change your settings"),
   dmCommand("stats", "Your chat stats"),
   dmCommand("help", "How this bot works"),
+  dmCommand("appeal", "Appeal a ban").addStringOption((o) =>
+    o.setName("message").setDescription("Why should the ban be lifted?").setMinLength(20).setMaxLength(1500).setRequired(true),
+  ),
+  dmCommand("deletedata", "Delete your data from the bot"),
 ];
 
 export const commandJson = commands.map((c) => c.toJSON());

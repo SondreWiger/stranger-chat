@@ -16,6 +16,22 @@ const schema = z.object({
   QUEUE_TIMEOUT_MINUTES: z.coerce.number().default(10),
   /** End a chat after this long with no messages from either side. */
   CHAT_IDLE_MINUTES: z.coerce.number().default(15),
+
+  // --- Safety ---
+  /** Discord accounts younger than this can't chat (throwaway and ban-evasion accounts). */
+  MIN_ACCOUNT_AGE_DAYS: z.coerce.number().default(30),
+  /** Discord webhook in the companion server's private mod channel, for urgent alerts. */
+  MOD_ALERT_WEBHOOK_URL: z.string().url().optional(),
+  /** Role to ping for child-safety alerts. */
+  MOD_ROLE_ID: z.string().optional(),
+  /** Dashboard link included in alerts. */
+  DASHBOARD_URL: z.string().url().optional(),
+  /** Extra link domains to block, comma separated. */
+  BLOCKED_LINK_DOMAINS: z
+    .string()
+    .default("")
+    .transform((s) => s.split(",").map((d) => d.trim().toLowerCase()).filter(Boolean)),
+  // PHOTODNA_KEY / PHOTODNA_ENDPOINT are read by safety/scanner.ts.
 });
 
 export type Config = z.infer<typeof schema>;

@@ -4,11 +4,18 @@ import { loadConfig } from "./config.js";
 import { createInteractionHandler } from "./discord/interactions.js";
 import { createMessageHandler, createTypingHandler } from "./discord/messages.js";
 import { Transport } from "./discord/transport.js";
+import { COLORS, notice } from "./discord/ui.js";
 import { startHealthServer } from "./health.js";
 import { errInfo, log } from "./log.js";
+import { SafetyActions, WebhookAlerts } from "./safety/actions.js";
+import { ChildSafetyCheck, EvidenceRecorder, ImageScanCheck, LinkCheck, RateLimitCheck } from "./safety/checks.js";
+import { accountCreatedAt, RateLimiter } from "./safety/detectors.js";
+import { EvidenceBuffer } from "./safety/evidence.js";
 import { SafetyPipeline } from "./safety/pipeline.js";
+import { createScanner } from "./safety/scanner.js";
 import { ChatService } from "./services/chat.js";
 import { FeedbackService } from "./services/feedback.js";
+import { runRetention } from "./services/retention.js";
 import { UserService } from "./services/users.js";
 
 const cfg = loadConfig();
@@ -23,19 +30,57 @@ const client = new Client({
 const transport = new Transport(client);
 const users = new UserService(db);
 const feedback = new FeedbackService(db);
+const evidence = new EvidenceBuffer(db);
 const safety = new SafetyPipeline();
 const chat = new ChatService(db, transport, cfg, safety, (id) => users.blockedIds(id));
+const alerts = new WebhookAlerts(cfg.MOD_ALERT_WEBHOOK_URL, cfg.DASHBOARD_URL);
+const actions = new SafetyActions(db, users, chat, transport, evidence, alerts, cfg.MOD_ROLE_ID);
 
-client.on(Events.InteractionCreate, createInteractionHandler({ cfg, db, users, chat, feedback }));
+// Order matters: record first (so blocked messages are still evidence), then cheap checks, then network calls.
+safety.add(new EvidenceRecorder(evidence));
+safety.add(new RateLimitCheck(transport, actions, evidence));
+safety.add(new ChildSafetyCheck(actions, evidence));
+safety.add(new LinkCheck(transport, actions, evidence, cfg.BLOCKED_LINK_DOMAINS));
+safety.add(new ImageScanCheck(createScanner(), transport, actions, evidence));
+
+const queueJoins = new RateLimiter(15, 10 * 60_000);
+async function canQueue(userId: string) {
+  const ageDays = (Date.now() - accountCreatedAt(userId).getTime()) / 86_400_000;
+  if (ageDays < cfg.MIN_ACCOUNT_AGE_DAYS) {
+    return notice(
+      "Your Discord account is too new",
+      `Accounts must be at least ${cfg.MIN_ACCOUNT_AGE_DAYS} days old to chat with strangers. This helps keep out spam and ban evaders.`,
+      COLORS.warn,
+    );
+  }
+  if (!queueJoins.take(userId)) {
+    return notice("Slow down", "You've started a lot of chats in a short time. Take a short break and try again in a few minutes.", COLORS.warn);
+  }
+  return null;
+}
+
+client.on(
+  Events.InteractionCreate,
+  createInteractionHandler({ cfg, db, users, chat, feedback, canQueue, onReport: (e) => actions.onReport(e) }),
+);
 client.on(Events.MessageCreate, createMessageHandler(chat));
 client.on(Events.TypingStart, createTypingHandler(chat));
 
 const timers: NodeJS.Timeout[] = [];
+const every = (ms: number, name: string, fn: () => Promise<unknown>) =>
+  timers.push(setInterval(() => void fn().catch((err) => log.error(`${name} failed`, errInfo(err))), ms));
+
 client.once(Events.ClientReady, async (c) => {
   log.info("bot ready", { tag: c.user.tag });
   await chat.recoverAfterRestart().catch((err) => log.error("recover failed", errInfo(err)));
-  timers.push(setInterval(() => void chat.tick().catch((err) => log.error("tick failed", errInfo(err))), 2_000));
-  timers.push(setInterval(() => void chat.sweep().catch((err) => log.error("sweep failed", errInfo(err))), 30_000));
+  every(2_000, "tick", () => chat.tick());
+  every(30_000, "sweep", async () => {
+    await chat.sweep();
+    evidence.sweep();
+    queueJoins.prune();
+  });
+  every(6 * 60 * 60_000, "retention", () => runRetention(db));
+  void runRetention(db).catch((err) => log.error("retention failed", errInfo(err)));
 });
 
 const health = startHealthServer(cfg.PORT, () => ({ ready: client.isReady(), ...chat.stats }));
